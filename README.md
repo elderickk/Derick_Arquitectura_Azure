@@ -1,85 +1,86 @@
-# Serverless Hello con Interfaz Web y RabbitMQ
+# Serverless Hello with Web UI and RabbitMQ Integration
 
-Este es un proyecto universitario de **Diseño y Arquitectura de Software** que implementa una arquitectura serverless en Azure Functions con Python utilizando el modelo de programación V1. El sistema ofrece un endpoint de saludo (`/api/hello`), una interfaz web responsiva y moderna en la raíz (`/`), e integración con un gestor de colas **RabbitMQ** para registrar eventos en la cola.
+This is a **Software Design & Architecture** university project implementing a serverless architecture in Azure Functions with Python using the V1 Programming Model. The system features a greeting API endpoint (`/api/hello`), a responsive and modern web-based UI served at the root (`/`), and integration with a **RabbitMQ** queue manager to publish greeting events.
 
 ---
 
-## 🛠️ Arquitectura y Principios SOLID
+## 🛠️ Architecture & SOLID Principles
 
-El proyecto se diseñó aplicando los principios **SOLID** para garantizar la mantenibilidad, escalabilidad y legibilidad del código, separando la infraestructura de la lógica de dominio.
+The project has been structured applying the **SOLID** design principles to ensure code maintainability, clean decoupling of infrastructure, and overall scalability.
 
-### Estructura de Carpetas
+### Folder Structure
 
 ```
 serverless-hello/
 ├── hello/
-│   ├── __init__.py           # Controlador: Manejador del trigger HTTP para la API
-│   └── function.json         # Configuración del endpoint (Route: api/hello)
+│   ├── __init__.py           # Controller: HTTP API Trigger Handler
+│   └── function.json         # Binding Configuration (Route: api/hello)
 ├── ui/
-│   ├── __init__.py           # Controlador: Manejador del trigger HTTP para servir la web
-│   └── function.json         # Configuración del endpoint (Route: "")
-├── shared/                   # Capa de Dominio y Servicios (Lógica Compartida)
+│   ├── __init__.py           # Controller: HTTP UI Trigger Handler (Serves Web App)
+│   └── function.json         # Binding Configuration (Route: "")
+├── shared/                   # Domain & Core Logic Layer (Shared Package)
 │   ├── __init__.py           
-│   ├── interfaces.py         # Abstracciones e interfaces (DIP & ISP)
-│   ├── services.py           # Servicio de lógica de negocio (GreetingService - SRP)
-│   ├── presenters.py         # Presentador de vistas (WebHtmlPresenter - SRP)
-│   └── publishers.py         # Publicador de eventos (RabbitMqPublisher y LoggerPublisher)
-├── host.json                 # Configuración de hosting de Azure Functions (routePrefix personalizado)
-├── local.settings.json       # Variables de entorno locales
-├── requirements.txt          # Dependencias de Python (azure-functions, pika)
-└── README.md                 # Documentación del proyecto
+│   ├── interfaces.py         # Abstractions and contracts (DIP & ISP)
+│   ├── services.py           # Domain Services: GreetingService (SRP)
+│   ├── presenters.py         # Presenter Services: WebHtmlPresenter (SRP)
+│   └── publishers.py         # Infrastructure: RabbitMqPublisher & LoggerPublisher
+├── host.json                 # Azure Functions Host Settings (custom routePrefix)
+├── local.settings.json       # Local environment settings
+├── .env                      # Local credentials (ignored from Git)
+├── requirements.txt          # Python dependencies (azure-functions, pika)
+└── README.md                 # Project Documentation
 ```
 
-### Alineación SOLID
-- **S (Single Responsibility Principle)**: Cada clase tiene una única responsabilidad. `GreetingService` procesa lógica de saludos; `WebHtmlPresenter` maneja plantillas e interfaz de usuario; `RabbitMqPublisher` gestiona la conexión con la cola.
-- **O (Open/Closed Principle)**: Los publicadores de mensajes y presentadores se basan en interfaces. Si requerimos cambiar RabbitMQ por Azure Service Bus, o la UI HTML por JSON-LD, podemos extender las interfaces agregando nuevas clases sin modificar el código de los disparadores HTTP.
-- **L (Liskov Substitution Principle)**: Todas las implementaciones de `IMessagePublisher` (`RabbitMqPublisher` y `LoggerPublisher`) se pueden usar indistintamente sin alterar la corrección del sistema.
-- **I (Interface Segregation Principle)**: Las interfaces son específicas y granulares (`IGreetingService`, `IHtmlPresenter`, `IMessagePublisher`). Ningún componente depende de métodos que no utiliza.
-- **D (Dependency Inversion Principle)**: Los disparadores de Azure Functions (código de infraestructura de alto nivel) dependen de las abstracciones de interfaces definidas en `shared.interfaces` en lugar de acoplarse directamente a las implementaciones concretas.
+### SOLID Design Alignment
+- **S (Single Responsibility Principle)**: Classes are divided by clear responsibilities. `GreetingService` deals exclusively with message compilation; `WebHtmlPresenter` manages HTML styling and template delivery; `RabbitMqPublisher` manages the messaging broker connection.
+- **O (Open/Closed Principle)**: Messaging publishers and presenters implement abstract interfaces. Swapping RabbitMQ for Azure Service Bus or replacing the HTML view with a desktop UI can be achieved by implementing new classes without modifying the HTTP trigger code.
+- **L (Liskov Substitution Principle)**: Any implementation of `IMessagePublisher` (`RabbitMqPublisher` or `LoggerPublisher`) can be used interchangeably in the controller without breaking the program's correctness.
+- **I (Interface Segregation Principle)**: Contracts are focused and granular (`IGreetingService`, `IHtmlPresenter`, `IMessagePublisher`). Clients do not depend on methods they do not consume.
+- **D (Dependency Inversion Principle)**: Azure Trigger controllers (high-level infrastructure details) depend entirely on abstractions defined in `shared.interfaces` rather than concrete implementations.
 
 ---
 
-## ⚙️ Configuración de Variables de Entorno
+## ⚙️ Environment Variables & Credentials
 
-El sistema requiere las siguientes variables de configuración en `local.settings.json` o en la configuración de la Function App en Azure:
+The system manages external configurations using environment variables. These are defined locally in `.env` (or `local.settings.json`) and via Application Settings in Azure Portal:
 
-| Variable | Descripción | Valor por Defecto |
+| Variable | Description | Default Value |
 | :--- | :--- | :--- |
-| `RABBITMQ_HOST` | Host del servidor RabbitMQ | `localhost` |
-| `RABBITMQ_PORT` | Puerto de conexión a RabbitMQ | `5672` |
-| `RABBITMQ_USER` | Usuario personalizado (no default) | `udla_admin` |
-| `RABBITMQ_PASSWORD` | Contraseña para el usuario | `UDLA_secure_password_2026` |
-| `RABBITMQ_QUEUE` | Cola destino del evento | `hello_greetings` |
+| `RABBITMQ_HOST` | Host of the RabbitMQ server | `localhost` |
+| `RABBITMQ_PORT` | Connection port | `5672` |
+| `RABBITMQ_USER` | Custom username (non-default) | `udla_admin` |
+| `RABBITMQ_PASSWORD` | Secured connection password | `UDLA_secure_password_2026` |
+| `RABBITMQ_QUEUE` | Target queue name | `hello_greetings` |
 
-> 💡 **Resiliencia**: Si RabbitMQ no está disponible o las credenciales no están configuradas, el sistema registrará la advertencia y utilizará de manera automática el fallback `LoggerPublisher` para evitar la interrupción del servicio del API.
+> 💡 **Resilience & Fallback**: If the RabbitMQ server is offline or not configured, the application logs the warning and dynamically switches to the `LoggerPublisher` fallback. This keeps the HTTP endpoint active with `200 OK` responses rather than causing server errors (HTTP 500) for clients.
 
 ---
 
-## 🚀 Instalación y Ejecución Local
+## 🚀 Installation & Local Running
 
-1. **Clonar e Instalar Dependencias**:
-   Instala las dependencias del proyecto desde la terminal:
+1. **Install Dependencies**:
+   Install required packages:
    ```bash
    pip install -r requirements.txt
    ```
 
-2. **Ejecutar Localmente**:
-   Inicia Azure Functions Core Tools:
+2. **Run the Application**:
+   Start the Azure Functions Core Tools:
    ```bash
    func start
    ```
 
-3. **Endpoints Disponibles**:
-   - **Frontend (Interfaz)**: [http://localhost:7071/](http://localhost:7071/)
-   - **API (Get Saludo)**: [http://localhost:7071/api/hello?msj=Nombre](http://localhost:7071/api/hello?msj=Nombre)
+3. **Available Endpoints**:
+   - **Frontend (Web Sandbox)**: [http://localhost:7071/](http://localhost:7071/)
+   - **API Endpoint**: [http://localhost:7071/api/hello?msj=Name](http://localhost:7071/api/hello?msj=Name)
 
 ---
 
-## ☁️ Despliegue en Azure
+## ☁️ Deployment
 
-Para desplegar a la Function App asignada:
+Deploy to the allocated Azure Function App:
 ```bash
 func azure functionapp publish practicerg-functions-designofsowtware
 ```
 
-Asegúrate de agregar las variables de entorno de RabbitMQ (`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_QUEUE`) en la sección **Settings > Configuration** en Azure Portal para tu Function App.
+Make sure to add the required RabbitMQ settings (`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_QUEUE`) in your Function App's **Settings > Configuration** tab in Azure Portal.
